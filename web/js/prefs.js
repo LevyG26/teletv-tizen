@@ -40,6 +40,14 @@ export const Prefs = {
     write('autoplay', !!v);
   },
 
+  /** Subtitles: false when the user turned them off; otherwise Hebrew (or the file's default) is shown. */
+  get subtitlesOn() {
+    return read('subtitles', true);
+  },
+  set subtitlesOn(v) {
+    write('subtitles', !!v);
+  },
+
   get speed() {
     return read('speed', 1);
   },

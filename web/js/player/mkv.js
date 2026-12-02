@@ -47,6 +47,9 @@ const ID = {
   BlockGroup: 0xa0,
   Block: 0xa1,
   ReferenceBlock: 0xfb,
+  BlockDuration: 0x9b,
+  LanguageIETF: 0x22b59d,
+  FlagForced: 0x55aa,
 };
 
 const CLUSTER_ID_BYTES = [0x1f, 0x43, 0xb6, 0x75];
@@ -360,6 +363,15 @@ export class MkvDemuxer {
         case ID.Language:
           track.language = str(b, c.start, c.size);
           break;
+        case ID.LanguageIETF:
+          track.languageIetf = str(b, c.start, c.size);
+          break;
+        case ID.Name:
+          track.name = new TextDecoder().decode(b.subarray(c.start, c.end));
+          break;
+        case ID.FlagForced:
+          track.forced = uint(b, c.start, c.size) === 1;
+          break;
         case ID.Video:
           for (const v of children(b, c.start, c.end)) {
             if (v.id === ID.PixelWidth) track.width = uint(b, v.start, v.size);
@@ -532,18 +544,20 @@ export class MkvDemuxer {
       else if (c.id === ID.BlockGroup) {
         let block = null;
         let reference = false;
+        let duration = 0;
         for (const g of children(b, c.start, c.end)) {
           if (g.id === ID.Block) block = g;
           if (g.id === ID.ReferenceBlock) reference = true;
+          if (g.id === ID.BlockDuration) duration = (uint(b, g.start, g.size) * this.timecodeScale) / 1e9;
         }
-        if (block) this.parseBlock(b, block.start, block.end, clusterTime, !reference, frames, frameSeconds);
+        if (block) this.parseBlock(b, block.start, block.end, clusterTime, !reference, frames, frameSeconds, duration);
       }
       p = c.end;
     }
     return { next: h.size === UNKNOWN ? h.start + end : h.end, frames };
   }
 
-  parseBlock(b, start, end, clusterTime, keyOverride, out, frameSeconds) {
+  parseBlock(b, start, end, clusterTime, keyOverride, out, frameSeconds, duration = 0) {
     const tn = readSize(b, start);
     if (!tn) return;
     const track = tn.size;
@@ -587,7 +601,7 @@ export class MkvDemuxer {
     }
     const step = frameSeconds ? frameSeconds(track) : 0;
     for (let i = 0; i < sizes.length; i++) {
-      out.push({ track, time: time + i * step, key: key || i > 0, data: b.subarray(p, p + sizes[i]) });
+      out.push({ track, time: time + i * step, key: key || i > 0, duration, data: b.subarray(p, p + sizes[i]) });
       p += sizes[i];
     }
   }
@@ -595,4 +609,54 @@ export class MkvDemuxer {
 
 export function isMkv(head) {
   return head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+}
+
+// ---- Subtitles ----
+
+const TEXT_SUBTITLES = new Set(['S_TEXT/UTF8', 'S_TEXT/ASS', 'S_TEXT/SSA', 'S_ASS', 'S_SSA', 'S_TEXT/WEBVTT']);
+
+const LANGUAGE_NAMES = {
+  heb: 'עברית', he: 'עברית', iw: 'עברית',
+  eng: 'אנגלית', en: 'אנגלית',
+  ara: 'ערבית', ar: 'ערבית',
+  rus: 'רוסית', ru: 'רוסית',
+  fre: 'צרפתית', fra: 'צרפתית', fr: 'צרפתית',
+  spa: 'ספרדית', es: 'ספרדית',
+  ger: 'גרמנית', deu: 'גרמנית', de: 'גרמנית',
+  ita: 'איטלקית', it: 'איטלקית',
+  por: 'פורטוגזית', pt: 'פורטוגזית',
+  tur: 'טורקית', tr: 'טורקית',
+  amh: 'אמהרית', am: 'אמהרית',
+};
+
+/** Text subtitle tracks of the file: [{ number, label, hebrew, isDefault, forced, ass }]. Picture subtitles (PGS, VobSub) are left out. */
+export function subtitleTracks(tracks) {
+  return tracks
+    .filter((t) => t.type === 17 && TEXT_SUBTITLES.has(t.codecId))
+    .map((t) => {
+      const lang = (t.languageIetf || t.language || '').toLowerCase().split('-')[0];
+      const name = (t.name || '').trim();
+      const hebrew = lang === 'heb' || lang === 'he' || lang === 'iw' || /עברית|hebrew|\bheb\b/i.test(name);
+      let label = (hebrew ? 'עברית' : LANGUAGE_NAMES[lang]) || name || lang || 'כתוביות';
+      if (name && label !== name && !/^(sdh|forced|full)$/i.test(name) && name.length <= 24) label += ' (' + name + ')';
+      return { number: t.number, label, hebrew, isDefault: t.isDefault, forced: !!t.forced, ass: /ASS|SSA/.test(t.codecId) };
+    });
+}
+
+/** The text of one subtitle frame, as display lines. ASS lines carry 8 fields before the text and style tags. */
+export function subtitleText(data, ass) {
+  let text = new TextDecoder().decode(data);
+  if (ass) {
+    const parts = text.split(',');
+    if (parts.length >= 9) text = parts.slice(8).join(',');
+    text = text
+      .replace(/\{[^}]*\}/g, '')
+      .replace(/\N/gi, '\n')
+      .replace(/\h/g, ' ');
+  }
+  text = text.replace(/<[^>]+>/g, '').replace(/\r/g, '');
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 }

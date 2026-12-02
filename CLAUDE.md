@@ -18,6 +18,9 @@ watch videos from the owner's Telegram chats with the TV remote. UI is Hebrew, R
   the first append, so MkvSource picks tracks (reading the first clusters for AC-3 settings) before pushing data.
   Matroska has presentation times only: decode times are the sorted presentation times, and presentation is delayed
   by a fixed D (>= reorder depth) for video and audio alike. TS/AVI show "not supported".
+- Subtitles: text tracks inside MKV (S_TEXT/UTF8, ASS/SSA, WebVTT) are collected per cluster (BlockDuration gives
+  the end) and drawn by the player over the video; Hebrew is picked automatically, else forced/default, unless the
+  user turned subtitles off (Prefs.subtitlesOn). Picture subtitles (PGS/VobSub) and MP4 subtitles are not shown.
 - TV install: Tizen Studio is retired; use the Tizen extension for VS Code (Baseline SDK in
   %USERPROFILE%.tizen-extension-platform, CLI `tz pack` / `tz install`). See `tools/install-tv.ps1`. On a Hebrew TV menu
   the Developer Mode Host PC IP fields fill right to left: type the address reversed. The TV reports what it saved at

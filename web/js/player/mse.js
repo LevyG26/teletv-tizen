@@ -6,7 +6,7 @@
 //  - MKV: our Matroska demuxer plus fMP4 writer (MkvSource).
 // Only a window around the play position is kept: the reader frees played parts of the download, and
 // fragments far behind (or far ahead, after seeking back) are removed from the decoder buffer.
-import { MkvDemuxer, isMkv } from './mkv.js';
+import { MkvDemuxer, isMkv, subtitleTracks, subtitleText } from './mkv.js';
 import { initSegment, mediaSegment } from './fmp4.js';
 
 const CHUNK = 1024 * 1024;
@@ -57,6 +57,26 @@ export class MsePlayer {
     await new Promise((resolve) => this.ms.addEventListener('sourceopen', resolve, { once: true }));
     await this.source.open();
     this.feed();
+  }
+
+  // ---- Subtitles (text tracks inside MKV files) ----
+
+  /** [{ number, label, hebrew, isDefault, forced }] */
+  get subtitles() {
+    return (this.source && this.source.subtitles) || [];
+  }
+
+  selectSubtitle(number) {
+    if (this.source && this.source.subtitles) this.source.selectedSubtitle = number;
+  }
+
+  get selectedSubtitle() {
+    return this.source ? this.source.selectedSubtitle : null;
+  }
+
+  /** Lines to show at the video's current time, or null. */
+  subtitleLines() {
+    return this.source && this.source.subtitleLines ? this.source.subtitleLines(this.video.currentTime) : null;
   }
 
   // ---- Used by the sources ----
@@ -328,6 +348,9 @@ class MkvSource {
     this.nextPos = 0;
     this.needKey = true;
     this.reorderDelay = -1; // video decode delay in 90 kHz ticks, fixed after the first fragment
+    this.subtitles = [];
+    this.selectedSubtitle = null;
+    this.cues = new Map(); // track number -> [{ start, end, lines }] sorted by start
   }
 
   async open() {
@@ -382,6 +405,9 @@ class MkvSource {
     }
     if (!this.audio && reasons.length) p.notes.push(reasons[0] + ', הסרטון יתנגן בלי קול');
 
+    this.subtitles = subtitleTracks(mkv.tracks);
+    for (const t of this.subtitles) this.cues.set(t.number, []);
+
     p.push(vrec, initSegment(this.video.desc));
     if (this.audio) p.push(this.audio.rec, initSegment(this.audio.desc));
 
@@ -406,6 +432,7 @@ class MkvSource {
     if (!cluster) return false;
     this.nextPos = cluster.next;
     if (!cluster.frames.length) return true;
+    if (this.subtitles.length) this.collectCues(cluster.frames);
     this.emitVideo(cluster.frames.filter((f) => f.track === this.video.track.number));
     if (this.audio) this.emitAudio(cluster.frames.filter((f) => f.track === this.audio.track.number));
     return true;
@@ -465,6 +492,51 @@ class MkvSource {
     });
     a.seq++;
     this.p.push(a.rec, mediaSegment(a.desc, a.seq, t(frames[0].time + this.delaySeconds), samples));
+  }
+
+  collectCues(frames) {
+    for (const f of frames) {
+      const list = this.cues.get(f.track);
+      if (!list) continue;
+      const t = this.subtitles.find((x) => x.number === f.track);
+      const track = this.mkv.tracks.find((x) => x.number === f.track);
+      const data = track && track.stripped ? concatBytes(track.stripped, f.data) : f.data;
+      const lines = subtitleText(data, t.ass);
+      if (!lines.length) continue;
+      const cue = { start: f.time, end: f.duration > 0 ? f.time + f.duration : 0, lines };
+      // Insert in order; the same cue read twice (after a seek) is kept once.
+      let i = list.length;
+      while (i > 0 && list[i - 1].start > cue.start) i--;
+      if (i > 0 && list[i - 1].start === cue.start && list[i - 1].lines.join() === cue.lines.join()) continue;
+      list.splice(i, 0, cue);
+      if (list.length > 4000) list.splice(0, 1000);
+    }
+  }
+
+  /** Subtitle lines at video time t (the video is shown D seconds late, see emitVideo). */
+  subtitleLines(t) {
+    const list = this.selectedSubtitle != null ? this.cues.get(this.selectedSubtitle) : null;
+    if (!list || !list.length) return null;
+    const time = t - this.delaySeconds;
+    let lo = 0;
+    let hi = list.length - 1;
+    let found = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].start <= time) {
+        found = mid;
+        lo = mid + 1;
+      } else hi = mid - 1;
+    }
+    const out = [];
+    // Several cues can overlap (ASS often has two lines as separate events).
+    for (let i = found; i >= 0 && i > found - 4; i--) {
+      const c = list[i];
+      const next = list[i + 1];
+      const end = c.end > 0 ? c.end : Math.min(c.start + 5, next ? next.start : c.start + 5);
+      if (c.start <= time && time < end) out.unshift(...c.lines);
+    }
+    return out.length ? out : null;
   }
 
   strip(track, data) {

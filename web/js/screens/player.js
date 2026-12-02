@@ -39,7 +39,8 @@ export function playerScreen(queue, startIndex) {
     h('div', { class: 'player-help muted' }, 'OK עצירה והמשך. ימינה ושמאלה דילוג של 10 שניות. למטה פותח מהירות, סרטון הבא והקודם.'),
   );
   const options = h('div', { class: 'modal options hidden' });
-  const el = h('div', { class: 'screen player' }, video, loader, errorBox, overlay, options);
+  const subs = h('div', { class: 'subs' });
+  const el = h('div', { class: 'screen player' }, video, loader, errorBox, subs, overlay, options);
   const screen = { el };
 
   let index = Math.min(Math.max(0, startIndex), queue.length - 1);
@@ -118,6 +119,7 @@ export function playerScreen(queue, startIndex) {
       if (player !== p) return;
       video.playbackRate = speed;
       if (p.notes.length) note.textContent = p.notes.join('. ');
+      p.selectSubtitle(defaultSubtitle(p.subtitles));
       const playing = video.play();
       if (playing && playing.catch) playing.catch(() => {});
     } catch (e) {
@@ -222,6 +224,29 @@ export function playerScreen(queue, startIndex) {
     if (index > 0) row.appendChild(button('הסרטון הקודם', () => (closeOptions(), go(-1)), { key: 'prev' }));
     if (index < queue.length - 1) row.appendChild(button('הסרטון הבא', () => (closeOptions(), go(1)), { key: 'next' }));
     options.appendChild(row);
+    const tracks = player ? player.subtitles : [];
+    if (tracks.length) {
+      const current = player.selectedSubtitle;
+      options.appendChild(h('div', { class: 'muted' }, 'כתוביות'));
+      options.appendChild(
+        h(
+          'div',
+          { class: 'row gap wrap' },
+          button('כבוי', () => {
+            player.selectSubtitle(null);
+            Prefs.subtitlesOn = false;
+            openOptions();
+          }, { key: 'subs:off', selected: current == null }),
+          tracks.map((t) =>
+            button(t.label, () => {
+              player.selectSubtitle(t.number);
+              Prefs.subtitlesOn = true;
+              openOptions();
+            }, { key: 'subs:' + t.number, selected: current === t.number }),
+          ),
+        ),
+      );
+    }
     options.appendChild(h('div', { class: 'muted small' }, 'חזרה סוגרת את החלון'));
     const wasOpen = !options.classList.contains('hidden');
     const focusedKey = wasOpen && document.activeElement ? document.activeElement.dataset.key : null;
@@ -324,6 +349,19 @@ export function playerScreen(queue, startIndex) {
   });
 
   let tick = 0;
+  // Subtitles: checked often so lines appear on time.
+  let shownSubs = '';
+  const subsClock = setInterval(() => {
+    const lines = player && !error ? player.subtitleLines() : null;
+    const text = lines ? lines.join('|') : '';
+    if (text !== shownSubs) {
+      shownSubs = text;
+      clear(subs);
+      if (lines) lines.forEach((l) => subs.appendChild(h('div', { class: 'subs-line' }, h('span', null, l))));
+    }
+    subs.classList.toggle('raised', !overlay.classList.contains('faded'));
+  }, 150);
+
   const clock = setInterval(() => {
     updateTime();
     const idle = Date.now() - lastInteraction > OVERLAY_TIMEOUT_MS;
@@ -338,8 +376,16 @@ export function playerScreen(queue, startIndex) {
   };
   screen.destroy = () => {
     clearInterval(clock);
+    clearInterval(subsClock);
     clearTimeout(seekTimer);
     stopCurrent();
   };
   return screen;
+}
+
+/** Hebrew if the file has it; otherwise the track the file marks as default or forced; otherwise none. */
+function defaultSubtitle(tracks) {
+  if (!tracks.length || !Prefs.subtitlesOn) return null;
+  const pick = tracks.find((t) => t.hebrew) || tracks.find((t) => t.forced) || tracks.find((t) => t.isDefault);
+  return pick ? pick.number : null;
 }
