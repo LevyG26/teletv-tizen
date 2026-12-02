@@ -1,0 +1,723 @@
+/* TeleTV for Samsung TVs. 1rem = 1/960 of the screen width, the same units as the Android TV app's dp. */
+:root {
+  --ink: #17212b;
+  --panel: #1e2c3a;
+  --raised: #2b3b4e;
+  --text: #f1f5f9;
+  --muted: #8fa3b5;
+  --accent: #2aabee;
+  --error: #ff8a80;
+  --radius: 12rem;
+}
+
+html {
+  font-size: calc(100vw / 960);
+  background: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--text);
+  font-family: Heebo, 'Samsung One UI', SamsungOne, 'Tizen Sans', Arial, sans-serif;
+  font-size: 15rem;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#app,
+.screen {
+  position: absolute;
+  inset: 0;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.scroll::-webkit-scrollbar,
+.hscroll::-webkit-scrollbar {
+  display: none;
+}
+
+.page {
+  padding: 28rem 48rem 40rem;
+}
+
+.page.narrow {
+  padding-left: 180rem;
+  padding-right: 180rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.row.gap {
+  gap: 10rem;
+}
+
+.row.wrap {
+  flex-wrap: wrap;
+}
+
+.spacer-24 {
+  width: 24rem;
+}
+
+.ltr {
+  direction: ltr;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.error {
+  color: var(--error);
+  font-size: 16rem;
+}
+
+.big {
+  font-size: 18rem;
+}
+
+.small {
+  font-size: 13rem;
+}
+
+.one-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.display {
+  font-size: 34rem;
+  font-weight: 500;
+  margin-bottom: 20rem;
+}
+
+.title {
+  font-size: 28rem;
+  font-weight: 500;
+  margin-bottom: 14rem;
+}
+
+.title.small {
+  font-size: 22rem;
+}
+
+/* ---- Header and sections ---- */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12rem;
+  margin-bottom: 8rem;
+}
+
+.header-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.header-text .title {
+  margin-bottom: 2rem;
+}
+
+.brand {
+  flex: 1;
+  font-size: 28rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.section {
+  display: flex;
+  align-items: baseline;
+  gap: 14rem;
+  margin: 22rem 0 12rem;
+}
+
+.section-title {
+  font-size: 19rem;
+  font-weight: 500;
+}
+
+.section-title.spaced {
+  margin: 24rem 0 10rem;
+}
+
+.section-hint {
+  font-size: 12rem;
+  color: var(--muted);
+}
+
+/* ---- Focus: the focused item grows and gets the accent border ---- */
+
+.focusable {
+  outline: none;
+  transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+  border: 3rem solid transparent;
+}
+
+.focusable:focus {
+  border-color: var(--accent);
+  transform: scale(1.06);
+  z-index: 2;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rem 18rem;
+  min-height: 40rem;
+  border-radius: 20rem;
+  background: var(--raised);
+  font-size: 15rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn.selected {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.btn:focus {
+  background: var(--text);
+  color: var(--ink);
+}
+
+/* ---- Grids and rows ---- */
+
+.grid {
+  display: grid;
+  gap: 18rem;
+}
+
+.grid.cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.hscroll {
+  display: flex;
+  gap: 18rem;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 10rem 6rem;
+  margin: -10rem -6rem;
+  scroll-behavior: smooth;
+}
+
+.hscroll.chips {
+  gap: 10rem;
+  margin-top: 14rem;
+}
+
+.list-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96rem;
+}
+
+/* ---- Cards ---- */
+
+.card {
+  background: var(--panel);
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.card:focus {
+  background: var(--raised);
+}
+
+.chat-card {
+  height: 156rem;
+  padding: 12rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.chat-card.fixed-width {
+  width: 160rem;
+  flex-shrink: 0;
+}
+
+.avatar {
+  width: 64rem;
+  height: 64rem;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-bottom: 10rem;
+  position: relative;
+}
+
+.avatar-letter {
+  font-size: 24rem;
+  color: var(--accent);
+}
+
+.chat-title {
+  font-size: 14rem;
+  font-weight: 500;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.chat-kind {
+  font-size: 11rem;
+  color: var(--muted);
+  margin-top: 2rem;
+}
+
+.chat-kind.accent {
+  color: var(--accent);
+}
+
+.thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  overflow: hidden;
+}
+
+.continue-card {
+  width: 300rem;
+  flex-shrink: 0;
+}
+
+.card-body {
+  padding: 8rem 10rem 10rem;
+}
+
+.video-title {
+  font-size: 14rem;
+  font-weight: 500;
+  line-height: 1.3;
+  height: 36rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.video-title.one-line {
+  height: auto;
+  display: block;
+}
+
+.video-sub {
+  font-size: 12rem;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.video-meta {
+  display: flex;
+  gap: 12rem;
+  font-size: 12rem;
+  color: var(--muted);
+  margin-top: 2rem;
+}
+
+.badge {
+  position: absolute;
+  padding: 2rem 7rem;
+  border-radius: 6rem;
+  background: rgba(0, 0, 0, 0.72);
+  font-size: 12rem;
+  direction: ltr;
+}
+
+.badge.bottom-end {
+  bottom: 8rem;
+  left: 8rem;
+}
+
+.badge.top-end {
+  top: 8rem;
+  left: 8rem;
+}
+
+.strip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4rem;
+  background: rgba(255, 255, 255, 0.25);
+  direction: rtl;
+}
+
+.strip-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Telegram images: blurred mini thumbnail first, the real one fades in. */
+.tdimg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.tdimg.fill {
+  position: absolute;
+  inset: 0;
+}
+
+.tdimg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tdimg img.mini {
+  filter: blur(6rem);
+  transform: scale(1.1);
+}
+
+.tdimg img.full {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.tdimg img.full.loaded {
+  opacity: 1;
+}
+
+/* ---- Inputs ---- */
+
+.input-box {
+  flex: 1;
+  max-width: 560rem;
+  border-radius: 10rem;
+  background: var(--panel);
+  padding: 4rem;
+}
+
+.input-box input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 17rem;
+  padding: 8rem 12rem;
+}
+
+.input-box input::placeholder {
+  color: var(--muted);
+}
+
+.search-row {
+  margin: 12rem 0 6rem;
+  display: flex;
+}
+
+.search-line {
+  margin-bottom: 14rem;
+}
+
+/* ---- Messages, login ---- */
+
+.center-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14rem;
+  text-align: center;
+  padding: 48rem;
+}
+
+.center-title {
+  font-size: 26rem;
+  font-weight: 500;
+}
+
+.center-title.small {
+  font-size: 18rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.center-detail {
+  font-size: 16rem;
+  color: var(--muted);
+  max-width: 640rem;
+}
+
+.spinner {
+  border-radius: 50%;
+  border: 4rem solid var(--raised);
+  border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.login {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 72rem;
+  padding: 48rem;
+}
+
+.login-text {
+  max-width: 440rem;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 16rem;
+  margin: 8rem 0;
+}
+
+.step-num {
+  width: 36rem;
+  height: 36rem;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17rem;
+  flex-shrink: 0;
+}
+
+.step-text {
+  font-size: 21rem;
+}
+
+.login-note {
+  margin-top: 20rem;
+}
+
+.qr-box {
+  width: 320rem;
+  height: 320rem;
+  background: #fff;
+  border-radius: 20rem;
+  padding: 18rem;
+}
+
+.qr-box svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Settings ---- */
+
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 16rem;
+  padding: 14rem 18rem;
+  border-radius: 12rem;
+  background: var(--panel);
+  margin-bottom: 8rem;
+}
+
+.setting:focus {
+  transform: scale(1.02);
+  background: var(--raised);
+}
+
+.setting-text {
+  flex: 1;
+}
+
+.setting-title {
+  font-size: 17rem;
+}
+
+.setting-sub {
+  font-size: 12rem;
+  color: var(--muted);
+  margin-top: 3rem;
+}
+
+.setting-value {
+  font-size: 15rem;
+  color: var(--accent);
+}
+
+.version {
+  margin-top: 24rem;
+  font-size: 12rem;
+}
+
+/* ---- Player ---- */
+
+.player {
+  background: #000;
+  outline: none;
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.player-spinner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.player-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(15, 23, 32, 0.9);
+  border-radius: 16rem;
+  padding: 32rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8rem;
+  max-width: 700rem;
+}
+
+.player-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 60rem 48rem 32rem;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.93));
+  transition: opacity 0.3s;
+}
+
+.player-overlay.faded {
+  opacity: 0;
+}
+
+.player-title {
+  font-size: 22rem;
+  font-weight: 500;
+}
+
+.timeline {
+  position: relative;
+  height: 6rem;
+  border-radius: 3rem;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  margin-top: 14rem;
+}
+
+.tl-loaded,
+.tl-played {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+
+.tl-loaded {
+  background: rgba(255, 255, 255, 0.33);
+}
+
+.tl-played {
+  background: var(--accent);
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6rem;
+  font-size: 14rem;
+}
+
+.player-note {
+  margin-top: 6rem;
+  font-size: 13rem;
+}
+
+.player-help {
+  margin-top: 10rem;
+  font-size: 12rem;
+}
+
+.modal.options {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 760rem;
+  background: rgba(24, 34, 46, 0.95);
+  border-radius: 16rem;
+  padding: 28rem;
+  display: flex;
+  flex-direction: column;
+  gap: 14rem;
+}

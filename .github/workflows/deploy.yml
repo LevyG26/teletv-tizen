@@ -1,0 +1,68 @@
+name: Deploy app
+
+# Every push to main publishes the app to GitHub Pages. The TV app loads it from there,
+# so the TV gets the new version the next time TeleTV is opened.
+# The page holds no credentials: the Telegram api_id/api_hash come from the package installed on the TV.
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/deploy.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          set -e
+          cp -r web site
+
+          # TDLib for the browser, built by "Build TDLib (web)".
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName -q '[.[] | select(.tagName | startswith("tdweb-"))][0].tagName')
+          if [ -z "$TAG" ]; then echo "::error::No tdweb release yet. Run the Build TDLib (web) workflow first."; exit 1; fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern tdweb.zip --dir "$RUNNER_TEMP"
+          mkdir -p site/tdweb
+          unzip -q "$RUNNER_TEMP/tdweb.zip" -d site/tdweb
+          echo "Using $TAG"
+
+          # Small libraries: QR codes for login, mp4box for streaming.
+          mkdir -p "$RUNNER_TEMP/npm" site/vendor
+          (cd "$RUNNER_TEMP/npm" && npm init -y > /dev/null && npm install --no-save --silent mp4box@0.5.2 qrcode-generator@1.4.4)
+          cp "$RUNNER_TEMP/npm/node_modules/mp4box/dist/mp4box.all.min.js" site/vendor/
+          cp "$RUNNER_TEMP/npm/node_modules/qrcode-generator/qrcode.js" site/vendor/
+
+          echo "export const BUILD = $BUILD;" > site/js/build.js
+
+          # A fresh path for the code of every build, so the TV never mixes cached files of two versions.
+          mv site/js "site/js-$BUILD"
+          sed -i "s#js/app.js#js-$BUILD/app.js#; s#__BUILD__#$BUILD#g" site/index.html
+          echo "{\"build\": $BUILD}" > site/version.json
+          touch site/.nojekyll
+          ls -la site
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - uses: actions/deploy-pages@v4

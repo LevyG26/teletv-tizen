@@ -1,0 +1,5 @@
+tizen/config.local.js
+*.wgt
+.buildResult/
+.sign/
+.claude/
