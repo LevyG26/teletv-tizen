@@ -140,7 +140,7 @@ function installSparseFiles(FS, root) {
     const originalExpand = MEMFS.expandFileStorage;
     const prefix = root + '/';
 
-    const useSparse = node => {
+    const isSparseFile = node => {
       if (node.sparse) {
         return true;
       }
@@ -167,13 +167,13 @@ function installSparseFiles(FS, root) {
     };
 
     ops.read = function(stream, buffer, offset, length, position) {
-      if (useSparse(stream.node)) {
+      if (isSparseFile(stream.node)) {
         return sparseRead(stream.node, buffer, offset, length, position);
       }
       return originalRead.apply(this, arguments);
     };
     ops.write = function(stream, buffer, offset, length, position) {
-      if (length > 0 && useSparse(stream.node)) {
+      if (length > 0 && isSparseFile(stream.node)) {
         stream.node.timestamp = Date.now();
         return sparseWrite(stream.node, buffer, offset, length, position);
       }
@@ -181,7 +181,7 @@ function installSparseFiles(FS, root) {
     };
     if (originalAllocate) {
       ops.allocate = function(stream, offset, length) {
-        if (useSparse(stream.node)) {
+        if (isSparseFile(stream.node)) {
           stream.node.usedBytes = Math.max(stream.node.usedBytes || 0, offset + length);
           return;
         }
