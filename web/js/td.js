@@ -66,7 +66,12 @@ export const Td = {
   },
 
   requestQr() {
-    Td.fire({ '@type': 'requestQrCodeAuthentication', other_user_ids: [] });
+    Td.send({ '@type': 'requestQrCodeAuthentication', other_user_ids: [] }).catch((e) => {
+      if (e.code === 400) {
+        Td.setupError = 'טלגרם דחה את ההתחברות: ' + e.message + (/API_ID/.test(e.message) ? '. בדוק את api_id ו-api_hash.' : '');
+        emit('auth', Td.auth);
+      }
+    });
   },
 
   checkPassword(password) {
