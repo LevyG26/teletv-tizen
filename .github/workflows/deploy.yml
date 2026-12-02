@@ -39,8 +39,8 @@ jobs:
           TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName -q '[.[] | select(.tagName | startswith("tdweb-"))][0].tagName')
           if [ -z "$TAG" ]; then echo "::error::No tdweb release yet. Run the Build TDLib (web) workflow first."; exit 1; fi
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern tdweb.zip --dir "$RUNNER_TEMP"
-          mkdir -p site/tdweb
-          unzip -q "$RUNNER_TEMP/tdweb.zip" -d site/tdweb
+          # At the site root: tdweb loads its worker and wasm relative to the page.
+          unzip -q "$RUNNER_TEMP/tdweb.zip" -d site
           echo "Using $TAG"
 
           # Small libraries: QR codes for login, mp4box for streaming.

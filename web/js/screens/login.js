@@ -8,7 +8,7 @@ export function startupScreen() {
   const el = h('div', { class: 'screen' });
   const screen = { el };
   let lastLink = null;
-  let lastType = null;
+  let lastType; // undefined, so the first render always draws
 
   function render() {
     const auth = Td.auth;
