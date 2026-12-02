@@ -1,15 +1,21 @@
-# Builds the TeleTV package and installs it on a Samsung TV in developer mode.
-# Needs Tizen Studio (C:\tizen-studio) with a Samsung certificate profile named "TeleTV".
-# Usage: powershell -ExecutionPolicy Bypass -File tools\install-tv.ps1 -TvIp 192.168.1.50
+# Builds the TeleTV launcher package, signs it and installs it on a Samsung TV in developer mode.
+# Needs the Tizen extension for VS Code (Baseline SDK in %USERPROFILE%\.tizen-extension-platform)
+# and a Samsung certificate profile named "TeleTV" (Certificate Manager, Samsung > TV, with the TV's DUID).
+#
+# Usage: powershell -ExecutionPolicy Bypass -File tools\install-tv.ps1 -TvIp 192.168.0.20
+#
+# Note for Hebrew TV menus: the Developer Mode "Host PC IP" fields are filled right to left, so the
+# address must be typed reversed on screen (e.g. 192.168.0.16 is entered as 16 . 0 . 168 . 192).
 param(
     [Parameter(Mandatory = $true)][string]$TvIp,
     [string]$CertProfile = "TeleTV",
-    [string]$TizenStudio = "C:\tizen-studio"
+    [string]$Sdk = "$env:USERPROFILE\.tizen-extension-platform\server\sdktools"
 )
 $ErrorActionPreference = "Stop"
-$tizen = Join-Path $TizenStudio "tools\ide\bin\tizen.bat"
-$sdb = Join-Path $TizenStudio "tools\sdb.exe"
-if (-not (Test-Path $tizen)) { throw "Tizen Studio not found at $TizenStudio" }
+$tz = Join-Path $Sdk "data\tools\tizen-core\tz.exe"
+$sdb = Join-Path $Sdk "data\tools\sdb.exe"
+$profiles = Join-Path $Sdk "sdk-data\profile\profiles.xml"
+foreach ($f in @($tz, $sdb, $profiles)) { if (-not (Test-Path $f)) { throw "Not found: $f (install the Tizen extension for VS Code and create the certificate)" } }
 
 $root = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $root "tizen"
@@ -26,18 +32,23 @@ if (-not (Test-Path $cfg)) {
 
 $work = Join-Path $env:TEMP "teletv-wgt"
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
-New-Item -ItemType Directory -Force $work | Out-Null
-Copy-Item (Join-Path $src "*") $work -Recurse
+New-Item -ItemType Directory -Force (Join-Path $work "app") | Out-Null
+Copy-Item (Join-Path $src "*") (Join-Path $work "app") -Recurse
+$unsigned = Join-Path $work "unsigned.zip"
+Compress-Archive -Path (Join-Path $work "app\*") -DestinationPath $unsigned
+$base = Join-Path $work "unsigned.wgt"
+Move-Item $unsigned $base
+$wgt = Join-Path $work "TeleTV.wgt"
+
+Write-Host "Signing with profile '$CertProfile'..."
+& $tz pack -t wgt -s $CertProfile -p $profiles -b $base -o $wgt
+if (-not (Test-Path $wgt)) { throw "Signing failed." }
 
 Write-Host "Connecting to the TV at $TvIp..."
-& $sdb connect $TvIp
+& $sdb connect $TvIp | Out-Host
 $serial = "${TvIp}:26101"
 
-Write-Host "Packaging..."
-& $tizen package -t wgt -s $CertProfile -- $work
-$wgt = Get-ChildItem $work -Filter *.wgt | Select-Object -First 1
-if (-not $wgt) { throw "Packaging failed: no .wgt was created. Check the certificate profile '$CertProfile'." }
-
-Write-Host "Installing $($wgt.Name)..."
-& $tizen install -n $wgt.Name -s $serial -- $work
+Write-Host "Installing..."
+& $tz install -p $wgt -e $serial
+& $sdb -s $serial shell 0 execute TlTvLevy26.TeleTV | Out-Host
 Write-Host "Done. TeleTV is in the TV's Apps list."

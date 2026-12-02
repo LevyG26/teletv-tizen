@@ -18,6 +18,10 @@ watch videos from the owner's Telegram chats with the TV remote. UI is Hebrew, R
   the first append, so MkvSource picks tracks (reading the first clusters for AC-3 settings) before pushing data.
   Matroska has presentation times only: decode times are the sorted presentation times, and presentation is delayed
   by a fixed D (>= reorder depth) for video and audio alike. TS/AVI show "not supported".
+- TV install: Tizen Studio is retired; use the Tizen extension for VS Code (Baseline SDK in
+  %USERPROFILE%.tizen-extension-platform, CLI `tz pack` / `tz install`). See `tools/install-tv.ps1`. On a Hebrew TV menu
+  the Developer Mode Host PC IP fields fill right to left: type the address reversed. The TV reports what it saved at
+  http://<tv>:8001/api/v2/ (developerIP). Owner TV: UE55CU8000 (2023), Tizen 9.0, armv7.
 - Credentials: api_id/api_hash are never in the repo or the published site. `tools/install-tv.ps1` asks for them and
   writes `tizen/config.local.js` (gitignored) into the TV package, which passes them in the URL fragment. In a desktop
   browser the app asks for them once (setup screen) and keeps them in localStorage.
