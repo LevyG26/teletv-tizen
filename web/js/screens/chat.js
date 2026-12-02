@@ -4,6 +4,8 @@ import { h, clear, button, videoCard, spinner, textInput } from '../ui.js';
 import { Nav } from '../nav.js';
 import { VideoPager } from '../pagers.js';
 import { playerScreen } from './player.js';
+import { seriesScreen } from './series.js';
+import { groupSeries } from '../episodes.js';
 
 export function chatScreen(chat) {
   const scroll = h('div', { class: 'scroll page' });
@@ -15,6 +17,7 @@ export function chatScreen(chat) {
   let loading = false;
   let error = null;
   let searchOpen = false;
+  let hasSeries = false;
 
   const subtitle = h('div', { class: 'muted' });
   const actions = h('div', { class: 'row gap' });
@@ -37,6 +40,7 @@ export function chatScreen(chat) {
   function renderHeader() {
     subtitle.textContent = query ? 'תוצאות חיפוש עבור "' + query + '"' : chat.kind;
     clear(actions);
+    if (hasSeries) actions.appendChild(button('תצוגת סדרות', () => Nav.push(seriesScreen(chat)), { key: 'c:series' }));
     if (query) actions.appendChild(button('נקה חיפוש', () => runSearch(''), { key: 'c:clear' }));
     actions.appendChild(button(searchOpen ? 'סגור חיפוש' : 'חיפוש', toggleSearch, { key: 'c:search' }));
     clear(searchRow);
@@ -85,6 +89,10 @@ export function chatScreen(chat) {
       const start = items.length;
       items = items.concat(page);
       addCards(page, start);
+      if (!hasSeries && !query && groupSeries(items).some((s) => s.count >= 3)) {
+        hasSeries = true;
+        renderHeader();
+      }
       if (start === 0 && page.length) {
         const a = document.activeElement;
         if (!a || !el.contains(a) || !a.closest('.search-row')) Nav.focus(grid.firstChild);

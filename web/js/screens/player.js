@@ -6,6 +6,8 @@ import { h, clear, button, spinner } from '../ui.js';
 import { Nav, KEY } from '../nav.js';
 import { TdFileReader } from '../player/reader.js';
 import { MsePlayer, UnsupportedError } from '../player/mse.js';
+import { seriesOrder, videoEpisode, episodeLabel } from '../episodes.js';
+import { findNextEpisode } from '../next-episode.js';
 
 const SEEK_STEP = 10;
 const SEEK_FAST = 30;
@@ -13,6 +15,13 @@ const OVERLAY_TIMEOUT_MS = 4000;
 const SPEEDS = [0.75, 1, 1.2, 1.5, 1.75, 2];
 
 export function playerScreen(queue, startIndex) {
+  // Episodes play in episode order, whatever order the list was in.
+  const picked = queue[startIndex];
+  const ordered = picked ? seriesOrder(queue, picked) : null;
+  if (ordered) {
+    queue = ordered;
+    startIndex = ordered.indexOf(picked);
+  }
   const video = h('video', { class: 'video', autoplay: true, playsinline: true });
   const loader = h('div', { class: 'player-spinner hidden' }, spinner(56));
   const errorBox = h('div', { class: 'player-error hidden' });
@@ -40,7 +49,8 @@ export function playerScreen(queue, startIndex) {
   );
   const options = h('div', { class: 'modal options hidden' });
   const subs = h('div', { class: 'subs' });
-  const el = h('div', { class: 'screen player' }, video, loader, errorBox, subs, overlay, options);
+  const nextBox = h('div', { class: 'modal options hidden' });
+  const el = h('div', { class: 'screen player' }, video, loader, errorBox, subs, overlay, options, nextBox);
   const screen = { el };
 
   let index = Math.min(Math.max(0, startIndex), queue.length - 1);
@@ -98,7 +108,11 @@ export function playerScreen(queue, startIndex) {
     ended = false;
     errorBox.classList.add('hidden');
     title.textContent = v.title;
-    counter.textContent = queue.length > 1 ? index + 1 + ' מתוך ' + queue.length : '';
+    const ep = v.ep !== undefined ? v.ep : (v.ep = videoEpisode(v));
+    const position = queue.length > 1 ? index + 1 + ' מתוך ' + queue.length : '';
+    counter.textContent = ep ? episodeLabel(ep) + (position ? ' · ' + position : '') : position;
+    suggestion = null;
+    suggestionAsked = false;
     note.textContent = '';
     loader.classList.remove('hidden');
     const saved = Prefs.progress(v.chatId, v.messageId);
@@ -262,7 +276,52 @@ export function playerScreen(queue, startIndex) {
     poke();
   }
 
-  const optionsOpen = () => !options.classList.contains('hidden');
+  const optionsOpen = () => !options.classList.contains('hidden') || !nextBox.classList.contains('hidden');
+
+  // ---- Next episode from another chat (offered, never played automatically) ----
+
+  let suggestion = null;
+  let suggestionAsked = false;
+
+  function lookForNextEpisode() {
+    if (suggestionAsked || index < queue.length - 1) return;
+    suggestionAsked = true;
+    const current = item();
+    findNextEpisode(current).then((found) => {
+      if (found && item() === current) suggestion = found;
+    });
+  }
+
+  function offerNextEpisode() {
+    const found = suggestion;
+    if (!found) return false;
+    clear(nextBox);
+    nextBox.appendChild(h('div', { class: 'title small' }, 'הפרק הבא: ' + episodeLabel(found.video.ep)));
+    nextBox.appendChild(h('div', { class: 'muted' }, found.video.title));
+    nextBox.appendChild(h('div', { class: 'muted' }, found.sameChat ? "נמצא בצ'אט הזה" : 'נמצא ב: ' + (found.chatTitle || "צ'אט אחר")));
+    nextBox.appendChild(
+      h(
+        'div',
+        { class: 'row gap' },
+        button('נגן עכשיו', () => {
+          nextBox.classList.add('hidden');
+          queue.push(found.video);
+          go(1);
+        }, { key: 'next:play' }),
+        button('לא תודה', () => closeNextBox(), { key: 'next:no' }),
+      ),
+    );
+    nextBox.classList.remove('hidden');
+    Nav.focus(nextBox.querySelector('[data-key="next:play"]'));
+    poke();
+    return true;
+  }
+
+  function closeNextBox() {
+    nextBox.classList.add('hidden');
+    el.focus();
+    poke();
+  }
 
   // ---- Keys ----
 
@@ -328,6 +387,10 @@ export function playerScreen(queue, startIndex) {
   };
 
   screen.onBack = () => {
+    if (!nextBox.classList.contains('hidden')) {
+      closeNextBox();
+      return true;
+    }
     if (optionsOpen()) {
       closeOptions();
       return true;
@@ -345,7 +408,7 @@ export function playerScreen(queue, startIndex) {
     saveProgress(true);
     ended = true;
     if (autoplay && index < queue.length - 1) go(1);
-    else poke();
+    else if (!offerNextEpisode()) poke();
   });
 
   let tick = 0;
@@ -367,6 +430,8 @@ export function playerScreen(queue, startIndex) {
     const idle = Date.now() - lastInteraction > OVERLAY_TIMEOUT_MS;
     overlay.classList.toggle('faded', idle && !video.paused && !optionsOpen() && !error);
     if (++tick % 20 === 0 && !video.paused) saveProgress(false);
+    const d = video.duration;
+    if (d > 0 && isFinite(d) && video.currentTime / d > 0.8 && !error) lookForNextEpisode();
   }, 500);
 
   screen.onShow = (first) => {

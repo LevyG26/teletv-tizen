@@ -18,6 +18,11 @@ watch videos from the owner's Telegram chats with the TV remote. UI is Hebrew, R
   the first append, so MkvSource picks tracks (reading the first clusters for AC-3 settings) before pushing data.
   Matroska has presentation times only: decode times are the sorted presentation times, and presentation is delayed
   by a fixed D (>= reorder depth) for video and audio alike. TS/AVI show "not supported".
+- Series: `episodes.js` parses series/season/episode from captions and file names (S01E02, 1x02, Season/Episode,
+  עונה X פרק Y, ע2 פ5, פרק N); "פרק N" alone means the chat is the series. Chat screen offers "תצוגת סדרות"
+  (`screens/series.js`, loads up to 1500 videos, seasons as chips). The player reorders any queue into episode order
+  (`seriesOrder`). Near the end of the last known episode, `next-episode.js` searches all chats for the next one and
+  only offers it (never autoplays a cross-chat match).
 - Subtitles: text tracks inside MKV (S_TEXT/UTF8, ASS/SSA, WebVTT) are collected per cluster (BlockDuration gives
   the end) and drawn by the player over the video; Hebrew is picked automatically, else forced/default, unless the
   user turned subtitles off (Prefs.subtitlesOn). Picture subtitles (PGS/VobSub) and MP4 subtitles are not shown.
