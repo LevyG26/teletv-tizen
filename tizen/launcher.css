@@ -1,0 +1,4 @@
+html, body { margin: 0; height: 100%; background: #17212b; color: #f1f5f9; font-family: Arial, sans-serif; }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+.brand { font-size: 64px; font-weight: bold; color: #2aabee; }
+.msg { font-size: 32px; color: #8fa3b5; text-align: center; max-width: 1200px; }

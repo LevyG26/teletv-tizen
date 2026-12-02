@@ -6,6 +6,7 @@
     <icon src="icon.png"/>
     <access origin="*" subdomains="true"/>
     <tizen:allow-navigation>levyg26.github.io</tizen:allow-navigation>
+    <tizen:content-security-policy>default-src * data: blob: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; script-src * blob: 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'; worker-src * blob:; style-src * 'unsafe-inline'; img-src * data: blob:; media-src * blob: data:; connect-src * blob: data:</tizen:content-security-policy>
     <feature name="http://tizen.org/feature/screen.size.all"/>
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
