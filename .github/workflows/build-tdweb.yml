@@ -1,0 +1,69 @@
+name: Build TDLib (web)
+
+# Run once, and again only to upgrade TDLib. Builds TDLib to WebAssembly (tdweb) with the
+# TeleTV memory patch and publishes it as release tdweb-<commit>. Every site deploy reuses it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tdweb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare machine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gperf cmake make zip unzip wget
+
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.1
+
+      # tdweb uses webpack 4, which needs Node 16 (newer Node rejects its hashing).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "16"
+
+      - name: Get TDLib sources
+        run: |
+          git clone --depth 1 https://github.com/tdlib/td.git "$RUNNER_TEMP/td"
+          echo "TD_COMMIT=$(git -C "$RUNNER_TEMP/td" rev-parse --short=10 HEAD)" >> "$GITHUB_ENV"
+
+      - name: Patch tdweb
+        run: node tools/patch-tdweb.js "$RUNNER_TEMP/td/example/web/tdweb/src/worker.js"
+
+      - name: Build OpenSSL
+        working-directory: ${{ runner.temp }}/td/example/web
+        run: ./build-openssl.sh
+
+      - name: Build TDLib to WebAssembly
+        working-directory: ${{ runner.temp }}/td/example/web
+        run: |
+          # Use every core for the long compile step.
+          sed -i 's/cmake --build build\/wasm --target td_wasm/cmake --build build\/wasm --target td_wasm -j $(nproc)/' build-tdlib.sh
+          sed -i 's/cmake --build build\/generate/cmake --build build\/generate -j $(nproc)/' build-tdlib.sh
+          ./build-tdlib.sh
+
+      - name: Build tdweb package
+        working-directory: ${{ runner.temp }}/td/example/web
+        run: |
+          ./copy-tdlib.sh
+          ./build-tdweb.sh
+          ls -la tdweb/dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/td/example/web/tdweb/dist"
+          zip -r "$RUNNER_TEMP/tdweb.zip" .
+          gh release create "tdweb-$TD_COMMIT" "$RUNNER_TEMP/tdweb.zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "TDLib web $TD_COMMIT" \
+            --notes "tdweb built from tdlib/td@$TD_COMMIT with the TeleTV sparse-file patch." \
+            --prerelease
