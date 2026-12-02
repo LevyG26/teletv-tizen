@@ -321,15 +321,19 @@ function move(code) {
     let primary;
     let secondary;
     switch (code) {
+      // Left and right stay in the same row: at the end of a row focus stays put instead of
+      // jumping to whatever lies in that direction higher or lower on the screen.
       case KEY.LEFT:
         if (r.right > from.left + 2 && x >= fx) continue;
+        if (!sameRow(from, r)) continue;
         primary = from.left - r.right;
-        secondary = overlapGap(from.top, from.bottom, r.top, r.bottom);
+        secondary = Math.abs(y - fy);
         break;
       case KEY.RIGHT:
         if (r.left < from.right - 2 && x <= fx) continue;
+        if (!sameRow(from, r)) continue;
         primary = r.left - from.right;
-        secondary = overlapGap(from.top, from.bottom, r.top, r.bottom);
+        secondary = Math.abs(y - fy);
         break;
       case KEY.UP:
         if (r.bottom > from.top + 2 && y >= fy) continue;
@@ -356,10 +360,10 @@ function move(code) {
   if (best) best.dispatchEvent(new CustomEvent('focused', { bubbles: true }));
 }
 
-function overlapGap(a1, a2, b1, b2) {
-  if (b2 < a1) return a1 - b2;
-  if (b1 > a2) return b1 - a2;
-  return 0;
+/** True when two boxes share at least 40% of the shorter one's height (same row on screen). */
+function sameRow(a, b) {
+  const overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return overlap >= 0.4 * Math.min(a.height, b.height);
 }
 
 function cssEscape(s) {
