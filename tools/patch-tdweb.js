@@ -32,6 +32,35 @@ replaceOnce(
   '    if (\n      file.local.is_downloading_completed &&\n      (file.size || file.expected_size || 0) <= KEEP_IN_IDB_MAX\n    ) {\n      file = this.saveFile(pid, file);'
 );
 
+// 3. A request that frees the already-played start of a big download (teletvTrim), so memory stays
+//    bounded while a long movie plays. TDLib still counts those parts as downloaded, so the app restarts
+//    the download (deleteFile) if the user seeks back into a trimmed range.
+replaceOnce(
+  "    if (query['@type'] === 'readFilePart') {\n      this.readFilePart(query);\n      return;\n    }\n",
+  "    if (query['@type'] === 'teletvTrim') {\n      this.teletvTrim(query);\n      return;\n    }\n    if (query['@type'] === 'readFilePart') {\n      this.readFilePart(query);\n      return;\n    }\n"
+);
+
+src += `
+TdClient.prototype.teletvTrim = function(query) {
+  let freed = 0;
+  try {
+    const node = this.FS.lookupPath(query.path).node;
+    if (node && node.sparse) {
+      const below = Math.floor(query.before / SPARSE_BLOCK);
+      for (const index of Array.from(node.sparse.keys())) {
+        if (index < below) {
+          node.sparse.delete(index);
+          freed++;
+        }
+      }
+    }
+  } catch (e) {
+    log.info('teletvTrim failed', e);
+  }
+  this.callback({ '@type': 'ok', '@extra': query['@extra'], freed_blocks: freed });
+};
+`;
+
 src += `
 
 // ---- TeleTV: sparse storage for downloaded files ----
