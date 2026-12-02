@@ -49,6 +49,14 @@ Write-Host "Connecting to the TV at $TvIp..."
 $serial = "${TvIp}:26101"
 
 Write-Host "Installing..."
-& $tz install -p $wgt -e $serial
-& $sdb -s $serial shell 0 execute TlTvLevy26.TeleTV | Out-Host
+# "tz install" uninstalls first, which the TV refuses (error 132) once the app exists. Installing the
+# signed package over the old one works and keeps the app's data (login, progress).
+$app = "TlTvLevy26.TeleTV"
+$remote = "/home/owner/share/tmp/sdk_tools/TeleTV.wgt"
+& $sdb -s $serial shell 0 was_kill $app | Out-Null
+& $sdb -s $serial push $wgt $remote | Out-Host
+$out = & $sdb -s $serial shell 0 vd_appinstall $app $remote
+$out | Out-Host
+if (-not ($out -match "install completed")) { throw "Install failed." }
+& $sdb -s $serial shell 0 execute $app | Out-Host
 Write-Host "Done. TeleTV is in the TV's Apps list."
