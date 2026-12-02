@@ -11,8 +11,13 @@ watch videos from the owner's Telegram chats with the TV remote. UI is Hebrew, R
 - The patch matters: tdweb keeps downloads in memory. It makes downloaded files sparse (256 KB blocks), skips copying
   big files to IndexedDB, and adds `teletvTrim` to free played parts. Without it long movies exhaust TV memory.
 - Playback: `player/reader.js` reads file parts while TDLib downloads them (48 MB ahead, frees what is 24 MB behind).
-  `player/mse.js` uses mp4box.js to turn the MP4 into fragments for Media Source Extensions. MP4 only (moov at start or
-  end); MKV/TS/AVI show a "not supported" message.
+  `player/mse.js` repackages the file into fMP4 fragments for Media Source Extensions: MP4 via mp4box.js (moov at
+  start or end), MKV via `player/mkv.js` (demuxer: tracks, clusters, lacing, header stripping, Cues or bitrate
+  estimate for seeking) and `player/fmp4.js` (writer). MKV video: H.264, H.265. MKV audio: AAC, MP3, AC-3, E-AC-3,
+  Opus (whatever the TV decodes; otherwise plays without sound and says so). All SourceBuffers must be added before
+  the first append, so MkvSource picks tracks (reading the first clusters for AC-3 settings) before pushing data.
+  Matroska has presentation times only: decode times are the sorted presentation times, and presentation is delayed
+  by a fixed D (>= reorder depth) for video and audio alike. TS/AVI show "not supported".
 - Credentials: api_id/api_hash are never in the repo or the published site. `tools/install-tv.ps1` asks for them and
   writes `tizen/config.local.js` (gitignored) into the TV package, which passes them in the URL fragment. In a desktop
   browser the app asks for them once (setup screen) and keeps them in localStorage.
