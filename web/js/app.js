@@ -2,6 +2,7 @@
 import { Td } from './td.js';
 import { loadCredentials } from './credentials.js';
 import { Nav } from './nav.js';
+import { h, spinner } from './ui.js';
 import { startupScreen } from './screens/login.js';
 import { homeScreen } from './screens/home.js';
 
@@ -28,6 +29,9 @@ function main() {
   };
 
   Td.on('auth', route);
+  Td.on('recovering', () => {
+    document.body.appendChild(h('div', { class: 'recovering' }, spinner(20),'מתחבר מחדש לטלגרם…'));
+  });
   route();
   Td.init(loadCredentials());
   trimStorage();

@@ -439,7 +439,10 @@ export function playerScreen(queue, startIndex) {
     el.focus();
     if (first) load();
   };
+  // TDLib crashed and the app is about to reload: keep the position for "המשך צפייה".
+  const offRecovering = Td.on('recovering', () => saveProgress(false));
   screen.destroy = () => {
+    offRecovering();
     clearInterval(clock);
     clearInterval(subsClock);
     clearTimeout(seekTimer);

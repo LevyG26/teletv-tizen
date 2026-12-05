@@ -1,5 +1,6 @@
 // TDLib (tdweb) client: authorization, chat folders, files and small helpers.
 import { BUILD } from './build.js';
+import { Crash, errorText } from './crash.js';
 
 let credentials = null;
 
@@ -229,8 +230,15 @@ function onUpdate(update) {
       break;
     }
     case 'updateFatalError':
-      Td.setupError = 'שגיאה פנימית בספריית הטלגרם: ' + (update.error || '');
-      emit('auth', Td.auth);
+      if (Crash.record(update.error)) {
+        // TDLib stops for good after a fatal error; a fresh page restarts it from the saved database.
+        Td.recovering = true;
+        emit('recovering', true);
+        setTimeout(() => location.reload(), 1500);
+      } else {
+        Td.setupError = 'שגיאה פנימית בספריית הטלגרם: ' + errorText(update.error).split('\n')[0];
+        emit('auth', Td.auth);
+      }
       break;
     default:
       break;

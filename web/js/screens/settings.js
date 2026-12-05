@@ -2,7 +2,8 @@
 import { Td } from '../td.js';
 import { Prefs } from '../prefs.js';
 import { BUILD } from '../build.js';
-import { formatBytes } from '../models.js';
+import { formatBytes, formatDate } from '../models.js';
+import { Crash } from '../crash.js';
 import { h, clear, focusable } from '../ui.js';
 import { Nav } from '../nav.js';
 
@@ -78,6 +79,14 @@ export function settingsScreen() {
         Td.logOut();
       }),
     );
+    const crash = Crash.last();
+    if (crash) {
+      const d = new Date(crash.at);
+      const when = formatDate(crash.at / 1000) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      scroll.appendChild(
+        row('crash', 'קריסה אחרונה של ספריית הטלגרם', when, null, 'סה"כ נרשמו ' + Crash.list().length + '. ' + crash.error.split('\n')[0].slice(0, 160)),
+      );
+    }
     scroll.appendChild(h('div', { class: 'muted version' }, 'גרסה 1.0.' + BUILD));
     setTimeout(() => Nav.restoreFocus());
   }

@@ -33,6 +33,11 @@ watch videos from the owner's Telegram chats with the TV remote. UI is Hebrew, R
 - Credentials: api_id/api_hash are never in the repo or the published site. `tools/install-tv.ps1` asks for them and
   writes `tizen/config.local.js` (gitignored) into the TV package, which passes them in the URL fragment. In a desktop
   browser the app asks for them once (setup screen) and keeps them in localStorage.
+- TDLib crashes on the owner's TV (~30 min into use: "memory access out of bounds", or a binlog CRC check failing
+  on two equal values) are faults in the TV's WebAssembly engine, not bad data: a reload works. `crash.js` records
+  each crash (localStorage `teletv.crashes`, shown in Settings) and reloads; 3 crashes in 5 minutes show the error
+  screen instead. Deploy runs `tools/patch-tdweb-memory.js`, which grows TDLib's memory to 128 MB at startup so it
+  never grows during use (suspected trigger; check the crash log to see whether it helped).
 - tdweb has no getStorageStatistics/optimizeStorage. Thumbnails are cleared by emptying the `teletv` IndexedDB store.
 
 ## Layout

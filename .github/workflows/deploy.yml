@@ -6,7 +6,7 @@ name: Deploy app
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/deploy.yml"]
+    paths: ["web/**", ".github/workflows/deploy.yml", "tools/patch-tdweb-memory.js"]
   workflow_dispatch:
 
 permissions:
@@ -42,6 +42,7 @@ jobs:
           # At the site root: tdweb loads its worker and wasm relative to the page.
           unzip -q "$RUNNER_TEMP/tdweb.zip" -d site
           echo "Using $TAG"
+          node tools/patch-tdweb-memory.js site 128
 
           # Small libraries: QR codes for login, mp4box for streaming.
           mkdir -p "$RUNNER_TEMP/npm" site/vendor
