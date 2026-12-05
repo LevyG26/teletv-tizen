@@ -1,4 +1,4 @@
-name: Deploy app
+﻿name: Deploy app
 
 # Every push to main publishes the app to GitHub Pages. The TV app loads it from there,
 # so the TV gets the new version the next time TeleTV is opened.
@@ -42,7 +42,7 @@ jobs:
           # At the site root: tdweb loads its worker and wasm relative to the page.
           unzip -q "$RUNNER_TEMP/tdweb.zip" -d site
           echo "Using $TAG"
-          node tools/patch-tdweb-memory.js site 128
+          node tools/patch-tdweb-memory.js site 0
 
           # Small libraries: QR codes for login, mp4box for streaming.
           mkdir -p "$RUNNER_TEMP/npm" site/vendor
